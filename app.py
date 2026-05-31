@@ -1,5 +1,6 @@
 import streamlit as st
 from run_script import run_query
+from get_sql_openai import ask_chatgpt_validated
 
 st.set_page_config(layout="wide")
 
@@ -30,7 +31,7 @@ if btn_send_prompt:
     if user_prompt == "":
         st.warning("Please enter your request for processing")
     else:
-        sql_query = "select * from customer_daily_fact cdf where state = 'Greater Accra' and age >= 30;"
+        sql_query = ask_chatgpt_validated(user_prompt)
         st.session_state.response = run_query(sql_query)
 
 # display results if available
