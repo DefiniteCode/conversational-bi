@@ -3,6 +3,7 @@ from openai import OpenAI
 from validations import validate_sql
 from prompts import system_prompt, reinforncement_prompt
 import logging
+import json 
 
 load_dotenv()
 
@@ -37,17 +38,15 @@ def ask_chatgpt(user_question):
     return response.output_text
 
 
-def ask_chatgpt_validated(user_question: str, max_retries: int = 2) -> str:
-    """Ask the model and validate the SQL. If validation fails due to forbidden
-    keywords or non-SELECT statements, re-prompt the model with a strict
-    instruction to return only a safe SELECT query. Retries up to
-    `max_retries` times before raising the last validation error.
-    """
-    logger.info(f"ask_chatgpt_validated called with user_question: {user_question[:100]}...")
-    logger.info(f"Max retries allowed: {max_retries}")
 
-    def call_model(user_prompt: str) -> str:
-        logger.debug(f"Calling OpenAI model with prompt: {user_prompt[:80]}...")
+def ask_chatgpt_validated(user_question: str, max_retries: int = 2) -> dict:
+
+    logger.info(
+        f"ask_chatgpt_validated called with user_question: {user_question[:100]}..."
+    )
+
+    def call_model(user_prompt: str) -> dict:
+
         resp = client.responses.create(
             model="gpt-4.1-mini",
             temperature=0,
@@ -62,45 +61,76 @@ def ask_chatgpt_validated(user_question: str, max_retries: int = 2) -> str:
                 }
             ]
         )
-        generated_sql = resp.output_text
-        logger.info(f"Model generated SQL: {generated_sql}")
-        return generated_sql
+
+        raw_response = resp.output_text
+
+        logger.info(f"Raw model response: {raw_response}")
+
+        try:
+            return json.loads(raw_response)
+
+        except json.JSONDecodeError:
+
+            logger.error("Model returned invalid JSON")
+
+            raise ValueError("Invalid JSON returned by model")
 
     current_prompt = user_question
-    last_error = None
 
     for attempt in range(max_retries + 1):
 
-        logger.info(f"--- Attempt {attempt + 1}/{max_retries + 1} ---")
+        logger.info(
+            f"--- Attempt {attempt + 1}/{max_retries + 1} ---"
+        )
 
-        sql = call_model(current_prompt)
+        result = call_model(current_prompt)
+
+        request_type = result.get("request_type")
+        narration = result.get("narration", "")
+        sql = result.get("sql", "")
+
+        logger.info(f"Request Type: {request_type}")
+
+        # FORBIDDEN requests never reach SQL validation
+        if request_type == "FORBIDDEN":
+
+            logger.info(
+                "Forbidden request detected. Returning narration only."
+            )
+
+            return {
+                "request_type": "FORBIDDEN",
+                "narration": narration,
+                "sql": ""
+            }
 
         try:
+
             logger.info(f"Validating SQL: {sql}")
 
             validate_sql(sql)
 
-            logger.info("✓ SQL validation passed! Returning safe query.")
+            logger.info("✓ SQL validation passed")
 
-            return sql
-        
+            return {
+                "request_type": "READ",
+                "narration": narration,
+                "sql": sql
+            }
+
         except ValueError as e:
 
-            logger.warning(f"✗ Validation failed: {str(e)}")
-            last_error = e
+            logger.warning(f"✗ Validation failed: {e}")
 
             if attempt == max_retries:
-                logger.error(f"Max retries ({max_retries}) exceeded. Raising final validation error.")
                 raise
 
-            reinforcement= (
-                reinforncement_prompt,
-                "User request: " + user_question
-            )
-            logger.info(f"Retrying with reinforcement prompt (attempt {attempt + 2}/{max_retries + 1})...")
+            current_prompt = f"""
+            {reinforncement_prompt}
 
-            current_prompt = reinforcement
+            IMPORTANT:
+            Return valid JSON only.
 
-
-sql_query = ask_chatgpt_validated("what revenue line is the lowest for customers less than 30 years ")
-print(sql_query)
+            User request:
+            {user_question}
+            """

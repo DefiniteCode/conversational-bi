@@ -23,22 +23,59 @@ user_prompt = st.text_input("Please enter your prompt")
 
 btn_send_prompt = st.button("Send Prompt")
 
-# store result in session state
+# Session state
 if "response" not in st.session_state:
     st.session_state.response = None
 
-if btn_send_prompt:
-    if user_prompt == "":
-        st.warning("Please enter your request for processing")
-    else:
-        sql_query = ask_chatgpt_validated(user_prompt)
-        st.session_state.response = run_query(sql_query)
+if "narration" not in st.session_state:
+    st.session_state.narration = None
 
-# display results if available
+if btn_send_prompt:
+
+    if not user_prompt.strip():
+        st.warning("Please enter your request for processing")
+
+    else:
+
+        try:
+
+            result = ask_chatgpt_validated(user_prompt)
+
+            # Forbidden request
+            if result["request_type"] == "FORBIDDEN":
+
+                st.session_state.response = None
+                st.session_state.narration = result["narration"]
+
+            # Read request
+            else:
+
+                sql_query = result["sql"]
+
+                df = run_query(sql_query)
+
+                st.session_state.response = df
+                st.session_state.narration = result["narration"]
+
+        except Exception as e:
+
+            st.session_state.response = None
+            st.session_state.narration = None
+
+            st.error(f"Request failed: {str(e)}")
+
+# Display narration
+if st.session_state.narration:
+
+    st.info(st.session_state.narration)
+
+# Display results
 if st.session_state.response is not None:
+
     df = st.session_state.response
 
     st.write("Top 5 rows:")
+
     st.dataframe(df.head())
 
     csv = df.to_csv(index=False).encode("utf-8")
