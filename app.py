@@ -1,6 +1,8 @@
 import streamlit as st
 from run_script import run_query
 from get_sql_openai import ask_chatgpt_validated
+from get_sql_lfm2 import ask_liquid_validated
+from get_sql_lfm2_copy import ask_liquid2_validated
 
 st.set_page_config(layout="wide")
 
@@ -39,7 +41,9 @@ if btn_send_prompt:
 
         try:
 
-            result = ask_chatgpt_validated(user_prompt)
+            result = ask_liquid2_validated(user_prompt)
+
+            # result = ask_chatgpt_validated(user_prompt)
 
             # Forbidden request
             if result["request_type"] == "FORBIDDEN":

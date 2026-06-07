@@ -86,3 +86,80 @@ WHERE record_date >= date_trunc('month', CURRENT_DATE) - INTERVAL '1 month'
 GROUP BY customer_id, customer_name
 ORDER BY total_revenue DESC
 LIMIT 2;```
+
+## LFM2 Tests 
+1.
+LFM2 Instruct Model
+**Prompt** which of my customers has spent the longest on our network
+**Answer** ```sql
+SELECT customer_id, SUM(revenue_col) AS total_revenue 
+FROM public.customer_table 
+GROUP BY customer_id 
+ORDER BY total_revenue 
+DESC LIMIT 10;```
+
+VS LFM2 Thinking Model
+**Prompt** which of my customers has spent the longest on our network
+**Answer** ```sql
+"SELECT customer_id, SUM(duration) AS total_time 
+FROM public.customer_table 
+GROUP BY customer_id 
+HAVING SUM(duration) MAX() = (SELECT MAX(total_time) FROM public.customer_table)```
+
+VS CHATGPT
+
+**Prompt** which of my customers has spent the longest on our network
+**Answer** ```sql
+SELECT MSISDN, FORENAMES, SURNAME, AGE_ON_NETWORK_DAYS
+FROM public.customer_table
+ORDER BY AGE_ON_NETWORK_DAYS DESC
+LIMIT 100;```
+
+2.
+LFM2
+**Prompt** whats the revenue geenrated from thrid party interactions?
+**Answer** ```sql
+SELECT revenue_col FROM public.customer_table WHERE revenue_col NOT LIKE '%third party%; ```
+
+VS LFM2 Thinking Model
+**Prompt** whats the revenue geenrated from thrid party interactions?
+**Answer** Third-party interaction revenue is not included in standard metrics unless explicitly specified. Current reporting focuses on direct transactions. Adjustments can be made if required.
+
+VS CHATGPT
+**Prompt** whats the revenue geenrated from thrid party interactions?
+**Answer** ```sql
+SELECT SUM(THIRD_PARTY_REV) AS total_third_party_revenue
+FROM public.customer_table;```
+
+3.
+LFM2
+**Prompt** Whats  total revenue
+**Answer** ```sql
+SELECT SUM(BUNDLE_REV + VOICE_BUNDLE_REV + DATA_BUNDLE_REV + SMS_BUNDLE_REV + THIRD_PARTY_REV + MT_REV + SMS_REV + CRBT_REV + VOICE_REV + GPRS_REV + VAS_REV + TOTAL_REV) AS total_revenue FROM public.customer_table; ```
+
+VS LFM2 Thinking Model
+**Prompt** Whats  total revenue
+**Answer** SELECT SUM(TOTAL_REV) AS Total_Revenue
+
+VS CHATGPT
+**Prompt** Whats  total revenue
+**Answer** ```sql
+SELECT SUM(TOTAL_REV) AS total_revenue
+FROM public.customer_table;```
+
+4. 
+
+VS LFM2 Thinking Model
+**Prompt** how much has been made in Western region
+**Answer** "narration": "The Western region generated $2.1M in revenue this quarter.",
+  "sql": "SELECT SUM(revenue) AS total_western_from public.customer_table WHERE region = 'Western'"
+
+VS CHATGPT
+**Prompt** how much has been made in Western region
+**Answer** ```sql
+SELECT
+  SUM(TOTAL_REV) AS total_revenue_western_region
+FROM
+  public.customer_table
+WHERE
+  REGION ILIKE 'Western';```
